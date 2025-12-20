@@ -1,0 +1,121 @@
+<%- partial('partials/sidebar-left.ejs') %>
+<div class="post-container">
+  <article class="post">
+    <h1 class="post-title"><%- page.title %></h1>
+
+    <div class="post-meta">
+      <span class="post-date"><%- __('post.posted_on') %> <time datetime="<%= page.date.toISOString() %>"><%= date(page.date, 'YYYY-MM-DD') %></time></span>
+      <% if (page.categories && page.categories.length) { %>
+        <span class="post-categories">
+          <%- __('post.category') %>：<%- list_categories(page.categories, { show_count: false, style: 'link' }) %>
+        </span>
+      <% } %>
+      <% if (page.updated && page.updated !== page.date) { %>
+        <span class="post-updated">
+          <%- __('post.last_updated') %> <time datetime="<%= page.updated.toISOString() %>"><%= date(page.updated, 'YYYY-MM-DD') %></time>
+        </span>
+      <% } %>
+      <span style="margin-left:10px;">👁<span id="busuanzi_value_page_pv"></span></span>
+    </div>
+    <div class="post-content">
+      <%- page.content %>
+    </div>
+  </article>
+  <!-- <%- partial('partials/ccbyncsa.ejs')%> -->
+  <nav class="post-pagination">
+    <% if (page.next) { %>
+      <div class="post-prev">
+        <span class="nav-label"><%- __('post.prev_post') %></span>
+        <a href="<%- url_for(page.next.path) %>"><%- page.next.title %></a>
+      </div>
+    <% } %>
+    <% if (page.prev) { %>
+      <div class="post-next">
+        <span class="nav-label"><%- __('post.next_post') %></span>
+        <a href="<%- url_for(page.prev.path) %>"><%- page.prev.title %></a>
+      </div>
+    <% } %>
+  </nav>
+  <%- partial('partials/comment.ejs')%>
+</div>
+<%- js('js/copy.js')%>
+<%- partial('partials/sidebar-right.ejs') %>
+
+<style>
+  :root {
+    --theme-color: #272727; /* Default theme color */
+    --theme-hover-color: #666666;
+    --text-color: white; /* Text color for contrast */
+  }
+
+  .back-to-top {
+    position: fixed;
+    bottom: 80px;
+    left: 40px;
+    z-index: 999;
+    width: 60px;
+    height: 60px;
+    background-color: var(--theme-color);
+    color: var(--text-color);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    text-decoration: none;
+    font-size: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    margin-left: 150px;
+  }
+
+  .back-to-top.visible {
+    opacity: 1;
+  }
+
+  .back-to-top:hover {
+    background-color: var(--theme-hover-color);
+    transform: scale(1.05);
+  }
+</style>
+
+<script>
+  // Show back-to-top button when scrolling away from top
+  document.addEventListener('DOMContentLoaded', function() {
+    window.addEventListener('scroll', function() {
+      const backToTopButton = document.querySelector('.back-to-top');
+      if (window.scrollY > 100) {
+        backToTopButton.classList.add('visible');
+      } else {
+        backToTopButton.classList.remove('visible');
+      }
+    });
+
+    // Theme color switching functionality
+    function changeThemeColor(color) {
+      document.documentElement.style.setProperty('--theme-color', color);
+      document.documentElement.style.setProperty('--theme-hover-color', 
+        getHoverColor(color));
+    }
+
+    function getHoverColor(color) {
+      // Simple color darkening logic
+      const rgb = hexToRgb(color);
+      return `rgb(${Math.max(rgb.r - 50, 0)}, ${Math.max(rgb.g - 50, 0)}, ${Math.max(rgb.b - 50, 0)})`;
+    }
+
+    function hexToRgb(hex) {
+      const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+      hex = hex.replace(shorthandRegex, (m, r, g, b) => '#' + r + r + g + g + b + b);
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      } : null;
+    }
+  });
+</script>
+
+<a href="#" class="back-to-top" aria-label="返回顶部">↑</a>
