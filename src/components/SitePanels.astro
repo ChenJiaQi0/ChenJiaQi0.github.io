@@ -1,0 +1,63 @@
+---
+import { getCollection, render } from 'astro:content'
+import AboutContent from './AboutContent.astro'
+import MarkdownReader from './MarkdownReader.astro'
+import ProjectsContent from './ProjectsContent.astro'
+import ProjectDetails from './ProjectDetails.astro'
+import WritingList from './WritingList.astro'
+import { getProjects } from '../projects'
+import { sections } from '../site-sections'
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const articles = (await getCollection('writing')).sort((a, b) => b.data.date.localeCompare(a.data.date))
+const projects = await getProjects()
+const readers = await Promise.all(articles.map(async (entry, index) => {
+  const { Content, headings } = await render(entry)
+  return { entry, index, Content, headings }
+}))
+---
+<div class="panel-backdrop" data-panel-close aria-hidden="true" hidden></div>
+<dialog id="site-panel" class="site-panel">
+  <header class="panel-toolbar">
+    <a class="panel-detail-back" href={root + 'projects/'} data-panel-open="projects" hidden><span aria-hidden="true">←</span> 全部项目</a>
+    <a class="panel-detail-back" href={root + 'writing/'} data-panel-open="writing" hidden><span aria-hidden="true">←</span> 全部文章</a>
+    <div class="panel-actions">
+      <button type="button" class="panel-fullscreen" data-panel-fullscreen aria-label="全屏" title="全屏">
+        <span class="panel-fullscreen-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
+      <button type="button" class="panel-close" data-panel-close aria-label="关闭弹窗">
+        <span aria-hidden="true">Esc</span><span aria-hidden="true">×</span>
+      </button>
+    </div>
+  </header>
+  <div class="panel-body">
+    {sections.map(({ id, label }) => (
+      <section data-panel-view={id} data-panel-section={id} hidden>
+        {id !== 'about' && <h1 id={'panel-title-' + id} tabindex="-1">{label}</h1>}
+        {id === 'projects' && <ProjectsContent inPanel />}
+        {id === 'writing' && <WritingList articles={articles} inPanel />}
+        {id === 'experience' && <p class="dek">经历待补充。</p>}
+        {id === 'about' && <AboutContent inPanel />}
+      </section>
+    ))}
+    {projects.map(project => (
+      <article data-panel-view={'projects/' + project.id} data-panel-section="projects" hidden>
+        <ProjectDetails {project} inPanel />
+      </article>
+    ))}
+    {readers.map(({ entry, index, Content, headings }) => (
+      <article data-panel-view={'writing/' + entry.id} data-panel-section="writing" hidden>
+        <time datetime={entry.data.date}>{entry.data.date}</time>
+        <h1 id={'panel-article-title-' + index} tabindex="-1">{entry.data.title}</h1>
+        <p class="dek">{entry.data.description}</p>
+        <MarkdownReader {headings} articleUrl={root + 'writing/' + entry.id + '/'}>
+          <Content />
+        </MarkdownReader>
+      </article>
+    ))}
+  </div>
+</dialog>
+<script>
+  import { mountSitePanels } from '../scripts/site-panels'
+  mountSitePanels()
+</script>

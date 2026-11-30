@@ -1,0 +1,14 @@
+{
+  "name": "tideline-blog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^5.16.0",
+    "three": "^0.182.0"
+  }
+}

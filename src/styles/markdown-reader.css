@@ -1,0 +1,87 @@
+.markdown-content {
+  min-width: 0;
+}
+
+.markdown-content :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: 24px;
+}
+
+.markdown-toc {
+  min-width: 0;
+  align-self: start;
+  padding: 0 5px 0 12px;
+  border-inline-start: 1px solid #244e4233;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.markdown-toc .markdown-toc-title {
+  margin: 0 0 5px;
+  padding-inline-start: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.markdown-toc ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown-toc a {
+  display: block;
+  padding: 5px 6px 5px calc(8px + var(--toc-depth) * 9px);
+  border-inline-start: 2px solid transparent;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.markdown-reader .markdown-toc a:hover,
+.markdown-toc a[aria-current="location"] {
+  background: #e9f0e5;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.markdown-toc a[aria-current="location"] {
+  border-inline-start-color: var(--teal);
+  font-weight: 700;
+}
+
+.markdown-toc a:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (min-width: 721px) {
+  .markdown-reader.has-toc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(136px, 22%);
+    column-gap: clamp(20px, 3vw, 34px);
+  }
+
+  .markdown-reader.has-toc .markdown-content {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .markdown-toc {
+    position: sticky;
+    top: 22px;
+    grid-column: 2;
+    grid-row: 1;
+    max-height: min(65dvh, 520px);
+    margin-top: 18px;
+    overflow: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .markdown-toc {
+    margin: 18px 0 22px;
+  }
+}

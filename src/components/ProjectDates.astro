@@ -1,0 +1,35 @@
+---
+interface Props {
+  start?: string
+  end?: string
+}
+
+const { start, end } = Astro.props
+---
+
+<p class="project-dates">
+  {start ? <time datetime={start}>{start}</time> : '开始待补充'}
+  <span>—</span>
+  {end ? <time datetime={end}>{end}</time> : '结束待补充'}
+</p>
+
+<style>
+  .project-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin: 0;
+    color: var(--quiet);
+    font-size: 13px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-dates time {
+    display: inline;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+  }
+</style>

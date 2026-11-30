@@ -1,0 +1,113 @@
+---
+import type { MarkdownHeading } from 'astro'
+import '../styles/markdown-reader.css'
+
+interface Props {
+  headings: MarkdownHeading[]
+  contentClass?: string
+  articleUrl?: string
+}
+
+const { headings, contentClass, articleUrl = '' } = Astro.props
+const firstDepth = Math.min(...headings.map(({ depth }) => depth))
+---
+
+<div class:list={['markdown-reader', { 'has-toc': headings.length > 0 }]} data-markdown-reader>
+  {headings.length > 0 && (
+    <nav class="markdown-toc" aria-label="文章目录">
+      <p class="markdown-toc-title">目录</p>
+      <ol role="list">
+        {headings.map(({ slug, text, depth }) => (
+          <li style={`--toc-depth: ${depth - firstDepth}`}>
+            <a href={`${articleUrl}#${encodeURIComponent(slug)}`} data-toc-target={slug}>{text}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )}
+  <div class:list={['markdown-content', contentClass]}>
+    <slot />
+  </div>
+</div>
+
+<script>
+  for (const reader of document.querySelectorAll<HTMLElement>('[data-markdown-reader].has-toc')) {
+    const toc = reader.querySelector<HTMLElement>('.markdown-toc')!
+    const content = reader.querySelector<HTMLElement>('.markdown-content')!
+    const headings = new Map(Array.from(content.querySelectorAll<HTMLElement>(':is(h1, h2, h3, h4, h5, h6)[id]'), heading => [heading.id, heading]))
+    const items = Array.from(toc.querySelectorAll<HTMLAnchorElement>('a[data-toc-target]')).flatMap(link => {
+      const heading = headings.get(link.dataset.tocTarget!)
+      return heading ? [{ link, heading }] : []
+    })
+    if (!items.length) continue
+
+    const panelBody = reader.closest<HTMLElement>('.panel-body')
+    const scrollTarget = panelBody ?? window
+    const scroller = panelBody ?? document.scrollingElement!
+    let activeLink: HTMLAnchorElement | undefined
+    let clicked: { link: HTMLAnchorElement, scrollTop: number } | undefined
+    let frame = 0
+
+    function updateCurrent() {
+      frame = 0
+      if (!reader.getClientRects().length) {
+        clicked = undefined
+        return
+      }
+
+      const { scrollTop, scrollHeight, clientHeight } = scroller
+      const top = (panelBody?.getBoundingClientRect().top ?? 0) + 36
+      let current = items[0].link
+      for (const { heading, link } of items) {
+        if (heading.getBoundingClientRect().top > top) break
+        current = link
+      }
+      if (scrollTop > 0 && scrollHeight - clientHeight - scrollTop <= 1) {
+        current = items[items.length - 1].link
+      }
+      if (clicked && Math.abs(clicked.scrollTop - scrollTop) <= 1) {
+        current = clicked.link
+      } else {
+        clicked = undefined
+      }
+      if (current === activeLink) return
+      activeLink?.removeAttribute('aria-current')
+      current.setAttribute('aria-current', 'location')
+      activeLink = current
+    }
+
+    function scheduleUpdate() {
+      if (!frame) frame = requestAnimationFrame(updateCurrent)
+    }
+
+    function selectLink(link?: HTMLAnchorElement) {
+      clicked = link ? { link, scrollTop: scroller.scrollTop } : undefined
+      scheduleUpdate()
+    }
+
+    for (const { link, heading } of items) {
+      link.addEventListener('click', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (panelBody) {
+          event.preventDefault()
+          heading.scrollIntoView({ block: 'start' })
+          heading.tabIndex = -1
+          heading.focus({ preventScroll: true })
+        }
+        requestAnimationFrame(() => selectLink(link))
+      })
+    }
+
+    if (!panelBody) {
+      const selectFragment = () => selectLink(items.find(({ link }) => link.hash === location.hash)?.link)
+      window.addEventListener('hashchange', selectFragment)
+      window.addEventListener('load', selectFragment, { once: true })
+      selectFragment()
+    }
+
+    scrollTarget.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate)
+    new ResizeObserver(scheduleUpdate).observe(reader)
+    scheduleUpdate()
+  }
+</script>

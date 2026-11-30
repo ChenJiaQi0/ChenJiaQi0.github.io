@@ -1,0 +1,37 @@
+---
+import { Content, frontmatter, getHeadings } from '../content/about.md'
+import MarkdownReader from './MarkdownReader.astro'
+
+const { inPanel = false } = Astro.props
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<h1 id={inPanel ? 'panel-title-about' : undefined} tabindex={inPanel ? -1 : undefined}>{frontmatter.title}</h1>
+<div data-about-content data-root={root} data-in-panel={inPanel}>
+  <MarkdownReader headings={getHeadings()} articleUrl={inPanel ? root + 'about/' : undefined} contentClass="about-body">
+    <Content />
+  </MarkdownReader>
+</div>
+
+<style>
+  :global(.about-body p) {
+    font-size: 19px;
+    color: var(--quiet);
+  }
+</style>
+
+<script>
+  import { sections } from '../site-sections'
+
+  for (const about of document.querySelectorAll<HTMLElement>('[data-about-content]')) {
+    const root = about.dataset.root!
+    for (const link of about.querySelectorAll<HTMLAnchorElement>('.markdown-content a[href]')) {
+      const href = link.getAttribute('href')!
+      // Markdown uses site-root paths, including when deployed under a base path.
+      if (!href.startsWith('/') || href.startsWith('//')) continue
+      link.setAttribute('href', root + href.slice(1))
+      if (about.dataset.inPanel !== 'true') continue
+      const section = sections.find(({ id }) => href === `/${id}/` || href === `/${id}`)
+      if (section) link.dataset.panelOpen = section.id
+    }
+  }
+</script>

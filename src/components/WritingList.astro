@@ -1,0 +1,23 @@
+---
+import { type CollectionEntry } from 'astro:content'
+
+interface Props {
+  articles: CollectionEntry<'writing'>[]
+  inPanel?: boolean
+}
+
+const { articles, inPanel = false } = Astro.props
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<ul class="article-list">
+  {articles.map(({ id, data }) => (
+    <li>
+      <a href={root + 'writing/' + id + '/'} data-panel-open={inPanel ? 'writing/' + id : undefined}>
+        <time datetime={data.date}>{data.date}</time>
+        <strong>{data.title}</strong>
+        <span>{data.description}</span>
+        <span class="row-arrow" aria-hidden="true">↗</span>
+      </a>
+    </li>
+  ))}
+</ul>

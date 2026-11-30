@@ -1,0 +1,12 @@
+---
+import Site from '../layouts/Site.astro'
+import AboutContent from '../components/AboutContent.astro'
+import { frontmatter } from '../content/about.md'
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<Site title={frontmatter.title}>
+  <main class="paper">
+    <a class="back" href={root}>← 返回小屋</a>
+    <AboutContent />
+  </main>
+</Site>
