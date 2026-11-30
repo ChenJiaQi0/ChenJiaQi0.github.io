@@ -1,0 +1,44 @@
+---
+import { Image } from 'astro:assets'
+import { render } from 'astro:content'
+import type { Project } from '../projects'
+import MarkdownReader from './MarkdownReader.astro'
+import ProjectDates from './ProjectDates.astro'
+
+interface Props {
+  project: Project
+  inPanel?: boolean
+}
+
+const { project, inPanel = false } = Astro.props
+const { id, title, start, end, cover, entry } = project
+const { Content, headings } = entry.body?.trim() ? await render(entry) : { Content: undefined, headings: [] }
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+
+{!inPanel && <a class="back project-back" href={root + 'projects/'}>← 全部项目</a>}
+<h1 id={inPanel ? 'panel-project-title-' + id : undefined} tabindex={inPanel ? -1 : undefined}>{title}</h1>
+<ProjectDates {start} {end} />
+{cover && <Image class="detail-cover" src={cover} alt="" width={720} />}
+{Content ? (
+  <MarkdownReader {headings} contentClass="project-body" articleUrl={inPanel ? root + 'projects/' + id + '/' : undefined}>
+    <Content />
+  </MarkdownReader>
+) : (
+  <p class="dek">项目详情待补充。</p>
+)}
+
+<style>
+  .back {
+    display: inline-block;
+    margin-bottom: 16px;
+  }
+
+  .detail-cover {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-top: 24px;
+    border-radius: 14px;
+  }
+</style>

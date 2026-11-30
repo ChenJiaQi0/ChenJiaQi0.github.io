@@ -1,0 +1,12 @@
+---
+import Site from '../layouts/Site.astro'
+import ProjectsContent from '../components/ProjectsContent.astro'
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<Site title="项目">
+  <main class="paper">
+    <a class="back project-back" href={root}>← 返回小屋</a>
+    <h1>项目</h1>
+    <ProjectsContent />
+  </main>
+</Site>

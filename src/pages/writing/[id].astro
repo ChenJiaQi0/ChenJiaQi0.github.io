@@ -1,0 +1,25 @@
+---
+import { getCollection, render } from 'astro:content'
+import MarkdownReader from '../../components/MarkdownReader.astro'
+import Site from '../../layouts/Site.astro'
+
+export async function getStaticPaths() {
+  return (await getCollection('writing')).map(entry => ({ params: { id: entry.id }, props: { entry } }))
+}
+const { entry } = Astro.props
+const { Content, headings } = await render(entry)
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<Site title={entry.data.title} description={entry.data.description}>
+  <main class="paper">
+    <a class="back" href={root + 'writing/'}>← 全部文章</a>
+    <article>
+      <time datetime={entry.data.date}>{entry.data.date}</time>
+      <h1>{entry.data.title}</h1>
+      <p class="dek">{entry.data.description}</p>
+      <MarkdownReader {headings}>
+        <Content />
+      </MarkdownReader>
+    </article>
+  </main>
+</Site>

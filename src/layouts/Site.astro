@@ -1,0 +1,31 @@
+---
+import '../styles/site.css'
+import SitePanels from '../components/SitePanels.astro'
+import { sections } from '../site-sections'
+const { title = 'ChenJiaQi Blog', description = '一间海边的 3D 小屋，一本关于设计和写作的个人博客。' } = Astro.props
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title === 'ChenJiaQi Blog' ? title : `${title} · ChenJiaQi Blog`}</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href={root} data-panel-home>
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span>ChenJiaQi Blog <small>TIDELINE STUDIO</small></span>
+      </a>
+      <nav aria-label="主导航">
+        {sections.map(({ id, label }) => (
+          <button type="button" data-panel-open={id} aria-controls="site-panel" aria-haspopup="dialog" aria-expanded="false">{label}</button>
+        ))}
+      </nav>
+    </header>
+    <slot />
+    <SitePanels />
+  </body>
+</html>

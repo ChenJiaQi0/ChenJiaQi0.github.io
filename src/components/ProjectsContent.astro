@@ -1,0 +1,56 @@
+---
+import { getProjects, type Project } from '../projects'
+import ProjectDates from './ProjectDates.astro'
+import '../styles/projects.css'
+
+interface Props {
+  inPanel?: boolean
+}
+
+const { inPanel = false } = Astro.props
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const datePattern = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/
+const projects = (await getProjects()).map(project => ({
+  project,
+  end: project.end && datePattern.test(project.end) ? project.end : '',
+}))
+projects.sort((a, b) =>
+  b.end.localeCompare(a.end) || (b.project.start ?? '').localeCompare(a.project.start ?? '')
+)
+
+const groups = new Map<string, Project[]>()
+for (const { project, end } of projects) {
+  const year = end.slice(0, 4) || '年份待补充'
+  const group = groups.get(year) ?? []
+  group.push(project)
+  groups.set(year, group)
+}
+---
+
+{groups.size ? (
+  <div class="project-timeline">
+    {Array.from(groups, ([year, entries]) => (
+      <section class="project-year">
+        <h2 class="project-year-heading">{year}</h2>
+        <ul class="project-year-list" role="list">
+          {entries.map(({ id, title, start, end }) => (
+            <li>
+              <a
+                class="project-timeline-link"
+                href={root + 'projects/' + id + '/'}
+                data-panel-open={inPanel ? 'projects/' + id : undefined}
+                data-panel-remember={inPanel ? '' : undefined}
+              >
+                <span class="project-title">{title}</span>
+                <ProjectDates {start} {end} />
+                <span class="project-arrow" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+) : (
+  <p class="dek">暂无项目。</p>
+)}
