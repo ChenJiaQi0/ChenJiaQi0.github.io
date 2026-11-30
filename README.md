@@ -2,6 +2,9 @@
 
 基于 Astro 和 Three.js 的个人博客。
 
+- 源码仓库：https://github.com/ChenJiaQi0/blog
+- 部署成功后的访问地址：https://chenjiaqi0.github.io/blog/
+
 ## 分支
 
 - `main`：源码、文章、素材和自动部署配置。日常修改提交到此分支。
