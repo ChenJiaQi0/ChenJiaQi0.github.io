@@ -2,6 +2,11 @@
   min-width: 0;
 }
 
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+}
+
 .markdown-content :is(h1, h2, h3, h4, h5, h6)[id] {
   scroll-margin-top: 24px;
 }
