@@ -19,14 +19,14 @@
   position: absolute;
   inset-block: var(--node-top) calc(-1 * (var(--year-gap) + var(--node-top)));
   inset-inline-start: calc(var(--year-column) - var(--axis-offset));
-  border-inline-start: 1px solid #a5bfb0;
+  border-inline-start: 1px solid var(--timeline-axis);
   pointer-events: none;
 }
 
 .project-year > .project-year-heading {
   margin: 0;
   padding: 10px calc(var(--axis-offset) + 10px) 0 0;
-  color: #28564f;
+  color: var(--year-heading);
   font: 750 26px/1.2 var(--display);
   font-variant-numeric: tabular-nums;
 }
@@ -47,13 +47,13 @@
   overflow: hidden;
   margin: 0;
   padding: 0;
-  border: 1px solid #d6e0d4;
+  border: 1px solid var(--border);
   border-radius: 13px;
-  background: #fdfbf5;
+  background: var(--surface);
   list-style: none;
 }
 
-.project-year-list > li + li { border-top: 1px solid #e1e7dc; }
+.project-year-list > li + li { border-top: 1px solid var(--divider-subtle); }
 
 .project-timeline-link {
   display: grid;
@@ -68,7 +68,7 @@
   transition: background-color .2s ease;
 }
 
-.project-timeline-link:is(:hover, :focus-visible) { background: #eaf0e4; }
+.project-timeline-link:is(:hover, :focus-visible) { background: var(--surface-hover); }
 .project-timeline-link:focus-visible { outline-offset: -3px; }
 .project-timeline-link .project-title { font-weight: 700; }
 

@@ -15,7 +15,7 @@
   min-width: 0;
   align-self: start;
   padding: 0 5px 0 12px;
-  border-inline-start: 1px solid #244e4233;
+  border-inline-start: 1px solid var(--divider);
   color: var(--quiet);
   font-size: 13px;
   line-height: 1.45;
@@ -48,7 +48,7 @@
 
 .markdown-reader .markdown-toc a:hover,
 .markdown-toc a[aria-current="location"] {
-  background: #e9f0e5;
+  background: var(--surface-hover);
   color: var(--teal);
   text-decoration: none;
 }

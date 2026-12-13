@@ -11,6 +11,20 @@ const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('tideline-theme')
+          const hour = new Date().getHours()
+          const theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (hour < 8 || hour >= 18 ? 'dark' : 'light')
+          document.documentElement.dataset.theme = theme
+        } catch {
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
     <slot name="head" />
     <title>{title === 'ChenJiaQi Blog' ? title : `${title} · ChenJiaQi Blog`}</title>
   </head>
@@ -25,8 +39,46 @@ const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
           <button type="button" data-panel-open={id} aria-controls="site-panel" aria-haspopup="dialog" aria-expanded="false">{label}</button>
         ))}
       </nav>
+      <div class="site-controls">
+        <button id="theme-toggle" class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="切换到深色模式">
+          <span class="light-icon" data-theme-icon aria-hidden="true">☼</span>
+          <span class="light-label" data-theme-label>白天</span>
+        </button>
+        <div class="sound-control">
+          <button
+            type="button"
+            class="sound-trigger"
+            data-sound-popover-toggle
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="sound-popover"
+            aria-label="液体音效已关闭"
+            title="液体音效设置"
+          >
+            <span data-sound-icon aria-hidden="true">♪</span>
+          </button>
+          <div id="sound-popover" class="sound-popover" data-sound-popover role="region" aria-label="液体音效设置" hidden>
+            <label class="sound-switch">
+              <span>液体音效</span>
+              <input type="checkbox" data-sound-enabled />
+            </label>
+            <label class="sound-volume">
+              <span>音量 <strong data-sound-volume-value>45%</strong></span>
+              <input type="range" min="0" max="100" step="1" value="45" data-sound-volume disabled />
+            </label>
+            <div class="sound-preview-row">
+              <button type="button" class="sound-preview-btn" data-sound-preview="dark">试听深色</button>
+              <button type="button" class="sound-preview-btn" data-sound-preview="light">试听浅色</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </header>
     <slot />
     <SitePanels />
+    <script>
+      import { mountSiteTheme } from '../scripts/liquid-theme/site-theme'
+      mountSiteTheme()
+    </script>
   </body>
 </html>

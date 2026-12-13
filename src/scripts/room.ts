@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { loadResident, type ActivitySites } from './resident'
+import { registerRoomCanvasCapturer } from './liquid-theme/site-theme'
 import type { SiteSection } from '../site-sections'
 
 type Parent = THREE.Object3D
@@ -252,7 +253,6 @@ function makeBeach(scene: THREE.Scene) {
 
 export function mountRoom(room: HTMLElement) {
   const visual = room.querySelector<HTMLElement>('.room-visual')!
-  const toggle = room.querySelector<HTMLButtonElement>('#room-light')!
   const reset = room.querySelector<HTMLButtonElement>('#room-reset')!
   let renderer: THREE.WebGLRenderer
   try {
@@ -311,7 +311,6 @@ export function mountRoom(room: HTMLElement) {
   let zoom = 1
   let width = 0
   let height = 0
-  let night = false
   let lost = false
   let cameraFrame = 0
   let savedView: { center: THREE.Vector3; zoom: number } | undefined
@@ -520,12 +519,7 @@ export function mountRoom(room: HTMLElement) {
     highlight()
   })
 
-  toggle.addEventListener('click', () => {
-    night = !night
-    room.classList.toggle('is-night', night)
-    toggle.setAttribute('aria-pressed', String(night))
-    toggle.querySelector('.light-icon')!.textContent = night ? '☾' : '☼'
-    toggle.querySelector('.light-label')!.textContent = night ? '夜晚' : '白天'
+  function applySceneLighting(night: boolean) {
     sky.color.set(night ? 0x9fbbed : 0xeefaff)
     sky.intensity = night ? .92 : 2.16
     sun.color.set(night ? 0x93b6e8 : 0xffeed0)
@@ -534,7 +528,31 @@ export function mountRoom(room: HTMLElement) {
     windowGlass.emissive.set(night ? 0xfeb66b : 0x000000)
     windowGlass.emissiveIntensity = night ? .7 : 0
     lights.forEach(material => { material.emissiveIntensity = night ? 1.2 : 0 })
+  }
+
+  function syncLighting() {
+    const night = document.documentElement.dataset.theme === 'dark' || room.classList.contains('is-night')
+    applySceneLighting(night)
     paint()
+  }
+  syncLighting()
+  document.addEventListener('tideline-theme-change', syncLighting)
+  registerRoomCanvasCapturer((sourceCanvas, cloneCanvas, targetTheme) => {
+    if (sourceCanvas !== canvas || lost) return false
+    const currentNight = document.documentElement.dataset.theme === 'dark' || room.classList.contains('is-night')
+    const targetNight = targetTheme === 'dark'
+    try {
+      applySceneLighting(targetNight)
+      paint()
+      const ctx = cloneCanvas.getContext('2d')
+      if (!ctx) return false
+      ctx.clearRect(0, 0, cloneCanvas.width, cloneCanvas.height)
+      ctx.drawImage(canvas, 0, 0, cloneCanvas.width, cloneCanvas.height)
+      return true
+    } finally {
+      applySceneLighting(currentNight)
+      paint()
+    }
   })
   reset.addEventListener('click', () => {
     cancelAnimationFrame(cameraFrame)

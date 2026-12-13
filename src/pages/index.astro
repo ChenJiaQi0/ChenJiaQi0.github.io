@@ -9,11 +9,14 @@ const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
     <section class="room" aria-label="海边冲浪小屋">
       <div class="room-visual" aria-hidden="true"></div>
       <div class="room-toolbar">
-        <button id="room-light" type="button" aria-pressed="false" aria-label="夜间模式">
-          <span class="light-icon" aria-hidden="true">☼</span><span class="light-label">白天</span>
-        </button>
-        <button id="room-reset" type="button" aria-label="重置视角" title="重置视角">↺</button>
+        <button id="room-reset" class="room-reset" type="button" aria-label="重置视角" title="重置视角">↺</button>
       </div>
+      <script is:inline>
+        {
+          const room = document.querySelector('.room')
+          if (room) room.classList.toggle('is-night', document.documentElement.dataset.theme === 'dark')
+        }
+      </script>
       <div class="room-links" role="group" aria-label="探索小屋">
         {sections.map(({ id, label }) => (
           <button type="button" class="spot" data-spot={id} data-panel-open={id} aria-controls="site-panel" aria-haspopup="dialog" aria-expanded="false"><span aria-hidden="true"></span>{label}</button>
