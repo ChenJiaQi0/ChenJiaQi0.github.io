@@ -357,6 +357,7 @@ export class LiquidThemeController {
       cleanupListeners,
     }
     this.activeRun = run
+    document.dispatchEvent(new Event('tideline-theme-transition-start'))
 
     this.options.sound?.beginTransition(currentTheme, targetTheme)
 
@@ -427,13 +428,19 @@ export class LiquidThemeController {
     run.svgEl.remove()
     if (this.activeRun === run) {
       this.activeRun = null
+      document.dispatchEvent(new Event('tideline-theme-transition-end'))
     }
   }
 
   private completeRun(run: ActiveRun): void {
+    // Commit underlying theme first, then remove the overlay on the next frame
+    // after the browser has painted the updated DOM & WebGL frame to avoid flashes.
     this.commitTheme(run.toTheme)
-    this.teardownRun(run)
-    this.options.sound?.completeTransition(run.toTheme)
+    run.rafId = requestAnimationFrame(() => {
+      if (this.activeRun !== run) return
+      this.teardownRun(run)
+      this.options.sound?.completeTransition(run.toTheme)
+    })
   }
 
   private finishImmediately(targetTheme: ThemeMode, interrupted: boolean): void {

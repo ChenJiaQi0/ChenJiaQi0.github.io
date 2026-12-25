@@ -7,23 +7,95 @@ type Parent = THREE.Object3D
 type Point = [number, number, number]
 
 const colors = {
-  cream: 0xffedcc,
-  white: 0xfff7e6,
-  sand: 0xefcf94,
-  timber: 0xc78f61,
-  dark: 0x294e51,
-  teal: 0x4c9c96,
-  red: 0xe77959,
-  yellow: 0xf7b443,
+  cream: 0xf7ecd7,
+  white: 0xfdf8ee,
+  sand: 0xf4e5cc,
+  timber: 0xb88b66,
+  dark: 0x243c40,
+  teal: 0x629da7,
+  red: 0xd97358,
+  yellow: 0xeec389,
 }
 
-const materials = new Map<number, THREE.MeshStandardMaterial>()
+const materials = new Map<string, THREE.MeshStandardMaterial>()
 
-function solid(parent: Parent, geometry: THREE.BufferGeometry, color: number, [x, y, z]: Point, shadows = true) {
-  let material = materials.get(color)
+let woodBumpTexture: THREE.CanvasTexture | undefined
+function getWoodBumpTexture() {
+  if (woodBumpTexture) return woodBumpTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, 128, 128)
+  for (let y = 0; y < 128; y += 2) {
+    const shade = 118 + Math.round(Math.sin(y * .42) * 10 + Math.cos(y * 1.1) * 6)
+    ctx.fillStyle = `rgb(${shade},${shade},${shade})`
+    ctx.fillRect(0, y, 128, 2)
+  }
+  ctx.fillStyle = 'rgba(70,70,70,0.22)'
+  for (let i = 0; i < 18; i++) {
+    ctx.fillRect(0, (i * 19) % 128, 128, 1)
+  }
+  woodBumpTexture = new THREE.CanvasTexture(canvas)
+  woodBumpTexture.wrapS = THREE.RepeatWrapping
+  woodBumpTexture.wrapT = THREE.RepeatWrapping
+  woodBumpTexture.repeat.set(2, 2)
+  return woodBumpTexture
+}
+
+let aoTexture: THREE.CanvasTexture | undefined
+function getAoTexture() {
+  if (aoTexture) return aoTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30)
+  grad.addColorStop(0, 'rgba(18, 34, 42, 0.42)')
+  grad.addColorStop(.55, 'rgba(18, 34, 42, 0.16)')
+  grad.addColorStop(1, 'rgba(18, 34, 42, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 64, 64)
+  aoTexture = new THREE.CanvasTexture(canvas)
+  return aoTexture
+}
+
+function contactShadow(parent: Parent, rx: number, rz: number, [x, y, z]: Point, opacity = .65) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: getAoTexture(),
+    transparent: true,
+    opacity,
+    depthWrite: false,
+  })
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2), mat)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.set(x, y, z)
+  mesh.renderOrder = 1
+  parent.add(mesh)
+  return mesh
+}
+
+function solid(
+  parent: Parent,
+  geometry: THREE.BufferGeometry,
+  color: number,
+  [x, y, z]: Point,
+  shadows = true,
+  wood = false,
+) {
+  const key = `${color}:${wood ? 'w' : 's'}`
+  let material = materials.get(key)
   if (!material) {
-    material = new THREE.MeshStandardMaterial({ color, roughness: .86, flatShading: true })
-    materials.set(color, material)
+    material = new THREE.MeshStandardMaterial({
+      color,
+      roughness: wood ? .78 : .86,
+      metalness: wood ? .02 : 0,
+      flatShading: true,
+      bumpMap: wood ? getWoodBumpTexture() : null,
+      bumpScale: wood ? .018 : 0,
+    })
+    materials.set(key, material)
   }
   const mesh = new THREE.Mesh(geometry, material)
   mesh.position.set(x, y, z)
@@ -33,12 +105,12 @@ function solid(parent: Parent, geometry: THREE.BufferGeometry, color: number, [x
   return mesh
 }
 
-function box(parent: Parent, size: Point, color: number, location: Point) {
-  return solid(parent, new THREE.BoxGeometry(...size), color, location)
+function box(parent: Parent, size: Point, color: number, location: Point, wood = false) {
+  return solid(parent, new THREE.BoxGeometry(...size), color, location, true, wood)
 }
 
-function disc(parent: Parent, radius: number, depth: number, color: number, location: Point, sides = 72, shadows = true) {
-  return solid(parent, new THREE.CylinderGeometry(radius, radius, depth, sides), color, location, shadows)
+function disc(parent: Parent, radius: number, depth: number, color: number, location: Point, sides = 72, shadows = true, wood = false) {
+  return solid(parent, new THREE.CylinderGeometry(radius, radius, depth, sides), color, location, shadows, wood)
 }
 
 function ring(parent: Parent, radius: number, width: number, color: number, location: Point, angle = 0, arc = Math.PI * 2) {
@@ -62,32 +134,155 @@ function group(parent: Parent, [x, y, z]: Point, spot?: SiteSection) {
 }
 
 function makeIsland(scene: THREE.Scene) {
-  disc(scene, 6.82, .09, 0x61b8c5, [0, -.57, 0], 96, false)
-  disc(scene, 6.44, .025, 0x74c7cf, [0, -.518, 0], 96, false)
-  disc(scene, 5.91, .025, 0x8bd5d4, [0, -.502, 0], 96, false)
-  disc(scene, 5.30, .025, 0x9fe0d6, [0, -.486, 0], 96, false)
-  ring(scene, 4.73, .07, 0xfff6d9, [0, -.467, 0])
-  ring(scene, 5.34, .047, 0xd4f5ea, [0, -.47, 0], .28, 1.9)
-  ring(scene, 5.76, .038, 0xb9e7e3, [0, -.474, 0], 2.8, 2.15)
-  ring(scene, 6.14, .045, 0xa7e0e3, [0, -.485, 0], -.52, 2.75)
-  ring(scene, 6.49, .026, 0xa8e1e3, [0, -.514, 0], 2.62, 2.1)
-  solid(scene, new THREE.CylinderGeometry(4.51, 4.78, .44, 78), colors.sand, [0, -.235, 0])
-  disc(scene, 4.51, .045, colors.cream, [0, -.011, 0], 78)
+  const waterLayers: { mesh: THREE.Mesh; day: number; night: number }[] = []
+  const layerSpecs: [number, number, number, number, number][] = [
+    [6.82, .09, -.57, 0x629da7, 0x183044],
+    [6.44, .025, -.518, 0x77b1ba, 0x1d384c],
+    [5.91, .025, -.502, 0x94c8cf, 0x224156],
+    [5.30, .025, -.486, 0xb8dfe5, 0x284b62],
+  ]
+  for (const [radius, depth, y, day, night] of layerSpecs) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: day,
+      roughness: .38,
+      metalness: .06,
+      flatShading: true,
+    })
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 96), mat)
+    mesh.position.set(0, y, 0)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    waterLayers.push({ mesh, day, night })
+  }
+
+  const waveRings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; baseOpacity: number }[] = []
+  const ringSpecs: [number, number, number, number, number, number, number][] = [
+    [4.73, .07, 0xfcf4dc, -.467, 0, Math.PI * 2, .72],
+    [5.34, .047, 0xdff2f2, -.47, .28, 1.9, .62],
+    [5.76, .038, 0xc7e6e8, -.474, 2.8, 2.15, .54],
+    [6.14, .045, 0xb8dfe5, -.485, -.52, 2.75, .48],
+    [6.49, .026, 0xb8dfe5, -.514, 2.62, 2.1, .42],
+  ]
+  for (const [i, [radius, width, color, y, angle, arc, opacity]] of ringSpecs.entries()) {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(radius, radius + width, 80, 1, angle, arc), mat)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(0, y, 0)
+    scene.add(mesh)
+    waveRings.push({ mesh, mat, phase: i * 1.25, baseOpacity: opacity })
+  }
+
+  solid(scene, new THREE.CylinderGeometry(4.51, 4.78, .44, 78), 0xe6d2b1, [0, -.235, 0])
+  disc(scene, 4.51, .045, colors.sand, [0, -.011, 0], 78)
 
   for (let index = 0; index < 46; index++) {
     const angle = index * 2.39996
     const radius = .75 + Math.sqrt(index / 46) * 3.64
     const size = .016 + (index % 5) * .006
-    rounded(scene, [size, .008, size * .7], index % 3 ? 0xe5c991 : 0xf8dfa7, [
+    rounded(scene, [size, .008, size * .7], index % 3 ? 0xdec8a2 : 0xf4e5cc, [
       Math.cos(angle) * radius, .012, Math.sin(angle) * radius,
     ], 0)
   }
 
-  rounded(scene, [.33, .105, .24], 0x94a39a, [-4.75, -.44, 2.92])
-  rounded(scene, [.23, .135, .38], 0xa9ad96, [5.12, -.43, -1.7])
-  rounded(scene, [.13, .07, .13], 0x8a9d93, [5.34, -.422, -1.45])
-  rounded(scene, [.15, .07, .2], 0xc1af88, [-4.0, .018, -.7])
-  rounded(scene, [.19, .05, .12], 0xdcc38e, [3.45, .015, 1.89])
+  rounded(scene, [.33, .105, .24], 0x8ea19d, [-4.75, -.44, 2.92])
+  rounded(scene, [.23, .135, .38], 0x9fa699, [5.12, -.43, -1.7])
+  rounded(scene, [.13, .07, .13], 0x819691, [5.34, -.422, -1.45])
+  rounded(scene, [.15, .07, .2], 0xbfa98a, [-4.0, .018, -.7])
+  rounded(scene, [.19, .05, .12], 0xd6bf97, [3.45, .015, 1.89])
+
+  // Subtle moonlight / warm-window reflection patches on outer ocean (visible at night)
+  const reflections: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; baseX: number }[] = []
+  const refSpecs: [number, number, number, number, number, number][] = [
+    [1.8, .32, 0xeec389, .75, -.455, 5.25],
+    [1.35, .24, 0xb9d6eb, -1.45, -.462, 5.75],
+    [1.1, .2, 0xeec389, 2.65, -.462, 4.85],
+  ]
+  for (const [i, [w, h, color, x, y, z]] of refSpecs.entries()) {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 24), mat)
+    mesh.scale.set(w, h, 1)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(x, y, z)
+    scene.add(mesh)
+    reflections.push({ mesh, mat, phase: i * 1.9, baseX: x })
+  }
+
+  return { waterLayers, waveRings, reflections }
+}
+
+function makeStarfield(scene: THREE.Scene) {
+  const count = 72
+  const positions = new Float32Array(count * 3)
+  const starColors = new Float32Array(count * 3)
+  const warm = new THREE.Color(0xeec389)
+  const cool = new THREE.Color(0xdce8ed)
+  for (let i = 0; i < count; i++) {
+    const theta = i * 2.39996 + .4
+    const r = 8.2 + (i % 7) * 1.45
+    positions[i * 3] = Math.cos(theta) * r
+    positions[i * 3 + 1] = 2.6 + ((i * 37) % 100) / 100 * 6.4
+    positions[i * 3 + 2] = Math.sin(theta) * r
+    const c = i % 3 === 0 ? warm : cool
+    starColors[i * 3] = c.r
+    starColors[i * 3 + 1] = c.g
+    starColors[i * 3 + 2] = c.b
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute('color', new THREE.BufferAttribute(starColors, 3))
+  const mat = new THREE.PointsMaterial({
+    size: 2.6,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  })
+  const points = new THREE.Points(geo, mat)
+  scene.add(points)
+  return { points, mat }
+}
+
+function makeClouds(scene: THREE.Scene) {
+  const clouds: { group: THREE.Group; mat: THREE.MeshStandardMaterial; baseX: number; speed: number; span: number }[] = []
+  const configs: [number, number, number, number, number][] = [
+    [-5.8, 5.4, -4.6, 1.0, .14],
+    [4.6, 6.0, -5.4, .82, .11],
+  ]
+  for (const [x, y, z, scale, speed] of configs) {
+    const cloudGroup = group(scene, [x, y, z])
+    cloudGroup.scale.setScalar(scale)
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: .95,
+      flatShading: true,
+      transparent: true,
+      opacity: .72,
+    })
+    const puffs: [number, number, number, number, number, number][] = [
+      [0, 0, 0, .95, .36, .52],
+      [-.68, -.06, .08, .62, .28, .42],
+      [.66, -.04, -.06, .68, .3, .44],
+    ]
+    for (const [px, py, pz, sx, sy, sz] of puffs) {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat)
+      puff.scale.set(sx, sy, sz)
+      puff.position.set(px, py, pz)
+      cloudGroup.add(puff)
+    }
+    clouds.push({ group: cloudGroup, mat, baseX: x, speed, span: 13.5 })
+  }
+  return clouds
 }
 
 function plant(parent: Parent, location: Point, scale: number, color: number) {
@@ -110,9 +305,10 @@ function plant(parent: Parent, location: Point, scale: number, color: number) {
 function woodenChair(parent: Parent, location: Point, angle: number) {
   const chair = group(parent, location)
   chair.rotation.y = angle
+  contactShadow(chair, .42, .38, [0, .006, 0], .52)
   for (const x of [-.25, .25]) {
-    for (const z of [-.21, .21]) box(chair, [.065, .34, .065], colors.timber, [x, .17, z])
-    box(chair, [.065, .48, .065], colors.timber, [x, .54, -.23])
+    for (const z of [-.21, .21]) box(chair, [.065, .34, .065], colors.timber, [x, .17, z], true)
+    box(chair, [.065, .48, .065], colors.timber, [x, .54, -.23], true)
   }
   box(chair, [.58, .09, .53], colors.teal, [0, .345, 0])
   box(chair, [.58, .21, .075], colors.teal, [0, .70, -.23])
@@ -135,18 +331,19 @@ function surfboard(parent: Parent, location: Point, color: number, lean: number,
 
 function makeShack(scene: THREE.Scene) {
   const shack = group(scene, [0, 0, -1])
-  box(shack, [5.95, .20, 3.52], 0xc79b6d, [0, .11, .52])
+  contactShadow(shack, 3.35, 2.05, [0, .016, .56], .58)
+  box(shack, [5.95, .20, 3.52], 0xb88b66, [0, .11, .52], true)
   for (let plank = 0; plank < 12; plank++) {
-    box(shack, [.481, .073, 3.5], plank % 3 === 1 ? 0xe7bd8f : 0xeec89a, [
+    box(shack, [.472, .073, 3.5], plank % 3 === 1 ? 0xd9b38c : 0xe3bf99, [
       -2.71 + plank * .493, .237, .52,
-    ])
+    ], true)
   }
-  box(shack, [6.02, .095, .15], 0xd3a476, [0, .217, 2.255])
-  box(shack, [3.08, .13, .30], 0xdbad7c, [.72, .071, 2.46])
+  box(shack, [6.02, .095, .15], 0xc4976f, [0, .217, 2.255], true)
+  box(shack, [3.08, .13, .30], 0xcda078, [.72, .071, 2.46], true)
 
-  box(shack, [5.94, 2.93, .19], 0xf4e6cb, [0, 1.74, -1.19])
+  box(shack, [5.94, 2.93, .19], 0xf4e5cc, [0, 1.74, -1.19])
   for (let row = 0; row < 4; row++) {
-    box(shack, [5.94, .225, .055], row % 2 ? 0x79b9b5 : 0x82c1ba, [0, .39 + row * .235, -1.066])
+    box(shack, [5.94, .225, .055], row % 2 ? 0x629da7 : 0x72acb5, [0, .39 + row * .235, -1.066])
   }
   for (const x of [-2.92, 2.92]) {
     box(shack, [.15, 3.07, .24], colors.white, [x, 1.77, -1.13])
@@ -159,25 +356,26 @@ function makeShack(scene: THREE.Scene) {
   surfboard(projects, [.35, 1.04, .18], colors.teal, .16, 2.03)
 
   const about = group(shack, [.71, 1.96, -1.01], 'about')
-  const windowGlass = new THREE.MeshStandardMaterial({ color: 0x81c6d8, roughness: .56 })
+  const windowGlass = new THREE.MeshStandardMaterial({ color: 0x89c4d0, roughness: .42, metalness: .08 })
   const pane = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.19, .058), windowGlass)
   pane.receiveShadow = true
   about.add(pane)
   for (const x of [-.88, 0, .88]) box(about, [x === 0 ? .055 : .10, 1.35, .10], colors.white, [x, 0, .032])
   for (const y of [-.648, .648]) box(about, [1.85, .10, .11], colors.white, [0, y, .038])
   box(about, [1.97, .12, .36], colors.white, [0, -.71, .11])
-  box(about, [1.65, .032, .027], 0xc0ebed, [0, -.26, .038])
+  box(about, [1.65, .032, .027], 0xb8dfe5, [0, -.26, .038])
   rounded(about, [.31, .052, .018], colors.white, [-.40, .30, .053])
   rounded(about, [.21, .051, .018], colors.white, [.48, .13, .053])
   rounded(about, [.12, .055, .018], colors.white, [.38, .17, .054])
 
   const experience = group(shack, [2.26, 2.05, -1.04], 'experience')
-  box(experience, [.79, .83, .09], 0xcc9a6a, [0, 0, 0])
-  box(experience, [.26, .30, .024], 0xffdf9b, [-.06, .11, .062]).rotation.z = .13
-  box(experience, [.22, .28, .024], 0xafc8b0, [.15, -.11, .079]).rotation.z = -.10
-  box(experience, [.25, .18, .023], 0xe9a387, [-.17, -.13, .061]).rotation.z = .08
+  box(experience, [.79, .83, .09], 0xb88b66, [0, 0, 0], true)
+  box(experience, [.26, .30, .024], 0xf4dca5, [-.06, .11, .062]).rotation.z = .13
+  box(experience, [.22, .28, .024], 0xa5c3bd, [.15, -.11, .079]).rotation.z = -.10
+  box(experience, [.25, .18, .023], 0xe29f85, [-.17, -.13, .061]).rotation.z = .08
   const seat = woodenChair(shack, [2.0, .274, -.42], .16)
   const flowers = plant(shack, [2.55, .274, .49], 1.05, colors.white)
+  contactShadow(flowers, .32, .32, [0, .006, 0], .5)
 
   const lights: THREE.MeshStandardMaterial[] = []
   for (let index = 0; index < 11; index++) {
@@ -185,9 +383,9 @@ function makeShack(scene: THREE.Scene) {
     const y = 3.08 - .22 * (1 - (x / 2.78) ** 2)
     const socket = box(shack, [.028, .11, .033], colors.dark, [x, y + .036, -.945])
     socket.rotation.z = x * -.045
-    const bulb = rounded(shack, [.047, .054, .037], 0xffecad, [x, y - .042, -.931])
+    const bulb = rounded(shack, [.047, .054, .037], 0xf7e4ba, [x, y - .042, -.931])
     bulb.material = bulb.material.clone()
-    bulb.material.emissive.set(0xffbc5f)
+    bulb.material.emissive.set(0xeec389)
     lights.push(bulb.material)
   }
   return { about, projects, experience, lights, windowGlass, seat, flowers }
@@ -195,14 +393,16 @@ function makeShack(scene: THREE.Scene) {
 
 function makeBeach(scene: THREE.Scene) {
   const umbrella = group(scene, [-2.42, 0, 1.62])
-  disc(umbrella, .055, 2, colors.timber, [0, 1.02, 0], 10)
+  contactShadow(umbrella, .75, .75, [.05, .016, .04], .48)
+  disc(umbrella, .055, 2, colors.timber, [0, 1.02, 0], 10, true, true)
+  const umbrellaTop = group(umbrella, [0, 2.02, 0])
   const canopy = new THREE.BufferGeometry()
   const vertices: number[] = []
   const segments = 10
   for (let index = 0; index < segments; index++) {
     const start = index * Math.PI * 2 / segments
     const end = (index + 1) * Math.PI * 2 / segments
-    vertices.push(0, 2.12, 0, Math.sin(start) * 1.02, 1.78, Math.cos(start) * 1.02, Math.sin(end) * 1.02, 1.78, Math.cos(end) * 1.02)
+    vertices.push(0, .10, 0, Math.sin(start) * 1.02, -.24, Math.cos(start) * 1.02, Math.sin(end) * 1.02, -.24, Math.cos(end) * 1.02)
     canopy.addGroup(index * 3, 3, index % 2)
   }
   canopy.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
@@ -210,14 +410,15 @@ function makeBeach(scene: THREE.Scene) {
   const fabric = [colors.yellow, colors.white].map(color => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: .85 }))
   const shade = new THREE.Mesh(canopy, fabric)
   shade.castShadow = true
-  umbrella.add(shade)
-  rounded(umbrella, [.085, .061, .085], colors.red, [0, 2.13, 0])
+  umbrellaTop.add(shade)
+  rounded(umbrellaTop, [.085, .061, .085], colors.red, [0, .11, 0])
 
   const bed = group(scene, [-2.05, .012, 2.57])
   bed.rotation.y = .18
+  contactShadow(bed, .62, 1.25, [0, .006, 0], .5)
   for (const x of [-.39, .39]) {
-    box(bed, [.065, .08, 2.1], colors.timber, [x, .18, 0])
-    for (const z of [-.8, .8]) box(bed, [.075, .2, .08], colors.timber, [x, .1, z])
+    box(bed, [.065, .08, 2.1], colors.timber, [x, .18, 0], true)
+    for (const z of [-.8, .8]) box(bed, [.075, .2, .08], colors.timber, [x, .1, z], true)
   }
   box(bed, [.83, .10, 2.14], colors.white, [0, .235, 0])
   for (const x of [-.28, 0, .28]) box(bed, [.13, .014, 2.12], colors.yellow, [x, .29, 0])
@@ -225,13 +426,14 @@ function makeBeach(scene: THREE.Scene) {
   const readingChair = woodenChair(scene, [.73, .012, 2.25], 1.90)
 
   const writing = group(scene, [1.52, .014, 1.91], 'writing')
-  disc(writing, .77, .034, 0xe39258, [0, .02, 0], 48)
+  contactShadow(writing, .92, .92, [0, .006, 0], .5)
+  disc(writing, .77, .034, 0xd48e5d, [0, .02, 0], 48)
   ring(writing, .65, .038, colors.white, [0, .039, 0])
   ring(writing, .53, .026, colors.white, [0, .039, 0])
   disc(writing, .27, .065, colors.dark, [0, .11, 0], 24)
   disc(writing, .071, .55, colors.dark, [0, .39, 0], 14)
   disc(writing, .58, .13, colors.white, [0, .66, 0], 40)
-  for (const [index, color] of [0x609c9d, 0xd87963, 0xf4b44d].entries()) {
+  for (const [index, color] of [0x629da7, 0xd97358, 0xeec389].entries()) {
     box(writing, [.12, .44 - index * .04, .26], color, [-.24 + index * .115, .93 - index * .02, -.13])
   }
   const journal = group(writing, [-.22, .758, .19])
@@ -248,7 +450,7 @@ function makeBeach(scene: THREE.Scene) {
   const page = group(journal, [0, .044, 0])
   box(page, [.22, .006, .248], colors.white, [.112, 0, 0])
   for (const z of [-.065, -.02, .025]) box(page, [.15, .002, .008], 0xbfad8d, [.11, .004, z])
-  return { writing, page, bed, readingChair }
+  return { writing, page, bed, readingChair, umbrellaTop }
 }
 
 export function mountRoom(room: HTMLElement) {
@@ -262,43 +464,59 @@ export function mountRoom(room: HTMLElement) {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.02
   const canvas = renderer.domElement
   visual.append(canvas)
 
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera()
-  const sky = new THREE.HemisphereLight(0xeefaff, 0xc2aa84, 2.16)
+  const sky = new THREE.HemisphereLight(0xeef7f9, 0xcab496, 2.05)
   scene.add(sky)
-  const sun = new THREE.DirectionalLight(0xffeed0, 2.05)
+  const sun = new THREE.DirectionalLight(0xffeed4, 1.95)
   sun.position.set(-5, 10, 7)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.radius = 2
+  sun.shadow.bias = -.0004
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, far: 35 })
-  sun.shadow.normalBias = .034
+  sun.shadow.normalBias = .026
   scene.add(sun)
-  const lamp = new THREE.PointLight(0xffc88a, 0, 7, 2)
+  const lamp = new THREE.PointLight(0xeec389, 0, 7.5, 1.9)
   lamp.position.set(.45, 2.35, -1.08)
   scene.add(lamp)
+  const windowGlow = new THREE.PointLight(0xeec389, 0, 5.2, 1.8)
+  windowGlow.position.set(.71, 1.85, -.92)
+  scene.add(windowGlow)
 
-  makeIsland(scene)
+  const { waterLayers, waveRings, reflections } = makeIsland(scene)
+  const stars = makeStarfield(scene)
+  const clouds = makeClouds(scene)
   const { about, projects, experience, lights, windowGlass, seat, flowers } = makeShack(scene)
-  const { writing, page, bed, readingChair } = makeBeach(scene)
+  const { writing, page, bed, readingChair, umbrellaTop } = makeBeach(scene)
   const sites: ActivitySites = { bed, seat, flowers, window: about, readingChair, page }
   const anchors = {
-    about: { object: about, offset: new THREE.Vector3(0, .92, .08), focusHeight: 0 },
-    projects: { object: projects, offset: new THREE.Vector3(0, 2.60, .12), focusHeight: 1.18 },
-    writing: { object: writing, offset: new THREE.Vector3(0, 1.39, 0), focusHeight: .82 },
-    experience: { object: experience, offset: new THREE.Vector3(.18, .55, .08), focusHeight: 0 },
+    about: { object: about, offset: new THREE.Vector3(0, .92, .08), focusHeight: 0, baseY: about.position.y, hoverLift: .05 },
+    projects: { object: projects, offset: new THREE.Vector3(0, 2.60, .12), focusHeight: 1.18, baseY: projects.position.y, hoverLift: .09 },
+    writing: { object: writing, offset: new THREE.Vector3(0, 1.39, 0), focusHeight: .82, baseY: writing.position.y, hoverLift: .07 },
+    experience: { object: experience, offset: new THREE.Vector3(.18, .55, .08), focusHeight: 0, baseY: experience.position.y, hoverLift: .06 },
   }
   const targets = Object.fromEntries(
-    Object.entries(anchors).map(([name, anchor]) => [name, {
-      ...anchor,
-      button: room.querySelector<HTMLButtonElement>('[data-spot="' + name + '"]')!,
-    }]),
-  )
+    Object.entries(anchors).map(([name, anchor]) => {
+      const button = room.querySelector<HTMLButtonElement>('[data-spot="' + name + '"]')!
+      return [name, { ...anchor, button, hoverAmount: 0 }]
+    }),
+  ) as Record<SiteSection, typeof anchors[SiteSection] & { button: HTMLButtonElement; hoverAmount: number }>
+
+  for (const [name, target] of Object.entries(targets) as [SiteSection, typeof targets[SiteSection]][]) {
+    target.button.addEventListener('pointerenter', () => highlight(name))
+    target.button.addEventListener('pointerleave', () => {
+      if (activeSpot === name) highlight()
+    })
+  }
   const ray = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const projection = new THREE.Vector3()
@@ -519,15 +737,36 @@ export function mountRoom(room: HTMLElement) {
     highlight()
   })
 
+  let isNight = false
+
   function applySceneLighting(night: boolean) {
-    sky.color.set(night ? 0x9fbbed : 0xeefaff)
-    sky.intensity = night ? .92 : 2.16
-    sun.color.set(night ? 0x93b6e8 : 0xffeed0)
-    sun.intensity = night ? .56 : 2.05
-    lamp.intensity = night ? 4 : 0
-    windowGlass.emissive.set(night ? 0xfeb66b : 0x000000)
-    windowGlass.emissiveIntensity = night ? .7 : 0
-    lights.forEach(material => { material.emissiveIntensity = night ? 1.2 : 0 })
+    isNight = night
+    sky.color.set(night ? 0x8fb2dc : 0xeef7f9)
+    sky.groundColor.set(night ? 0x1a2e42 : 0xcab496)
+    sky.intensity = night ? .86 : 2.05
+    sun.color.set(night ? 0x99bde8 : 0xffeed4)
+    sun.intensity = night ? .54 : 1.95
+    lamp.intensity = night ? 4.2 : 0
+    windowGlow.intensity = night ? 2.4 : 0
+    windowGlass.emissive.set(night ? 0xeec389 : 0x000000)
+    windowGlass.emissiveIntensity = night ? .92 : 0
+    lights.forEach(material => { material.emissiveIntensity = night ? 1.35 : 0 })
+    for (const layer of waterLayers) {
+      ;(layer.mesh.material as THREE.MeshStandardMaterial).color.set(night ? layer.night : layer.day)
+    }
+    stars.points.visible = night
+    stars.mat.opacity = night ? .78 : 0
+    for (const cloud of clouds) {
+      cloud.group.visible = !night
+      cloud.mat.opacity = night ? 0 : .72
+    }
+    for (const ref of reflections) {
+      ref.mesh.visible = night
+      ref.mat.opacity = night ? .14 : 0
+    }
+    for (const ring of waveRings) {
+      ring.mat.opacity = ring.baseOpacity * (night ? .46 : 1)
+    }
   }
 
   function syncLighting() {
@@ -585,35 +824,89 @@ export function mountRoom(room: HTMLElement) {
   room.classList.add('is-ready')
   new ResizeObserver(resize).observe(room)
   resize()
+  let themeTransitioning = false
   let resident: Awaited<ReturnType<typeof loadResident>>
-  let residentFrame = 0
+  let animFrame = 0
   let previousTime = 0
-  function animateResident(now: number) {
-    residentFrame = requestAnimationFrame(animateResident)
+  function animateScene(now: number) {
+    animFrame = requestAnimationFrame(animateScene)
     if (now - previousTime < 1000 / 30) return
-    resident!.update(Math.min((now - previousTime) / 1000, .1))
+    const dt = Math.min((now - previousTime) / 1000, .1)
     previousTime = now
-    renderer.shadowMap.needsUpdate = true
+    const t = now * .001
+
+    // 1. Subtle low-frequency ocean wave breathing
+    for (const ring of waveRings) {
+      const wave = Math.sin(t * .85 + ring.phase)
+      const s = 1 + wave * .014
+      ring.mesh.scale.set(s, s, 1)
+      ring.mat.opacity = ring.baseOpacity * (isNight ? .46 : 1) * (.84 + wave * .16)
+    }
+
+    // 2. Gentle umbrella canopy sway (offset frequency from waves)
+    umbrellaTop.rotation.z = Math.sin(t * .62) * .022
+    umbrellaTop.rotation.x = Math.cos(t * .47) * .014
+
+    // 3. Slow drifting daylight clouds
+    if (!isNight) {
+      for (const cloud of clouds) {
+        const offset = ((t * cloud.speed) % cloud.span)
+        let nextX = cloud.baseX + offset
+        if (nextX > cloud.span * .55) nextX -= cloud.span
+        cloud.group.position.x = nextX
+      }
+    } else {
+      // Night starlight & water reflection shimmer
+      stars.mat.opacity = .68 + Math.sin(t * .9) * .12
+      for (const ref of reflections) {
+        const shimmer = Math.sin(t * 1.15 + ref.phase)
+        ref.mat.opacity = .12 + shimmer * .045
+        ref.mesh.position.x = ref.baseX + shimmer * .08
+      }
+    }
+
+    // 4. Smooth hover lift feedback for interactive spots
+    for (const [name, target] of Object.entries(targets) as [SiteSection, typeof targets[SiteSection]][]) {
+      const goal = activeSpot === name ? 1 : 0
+      if (Math.abs(target.hoverAmount - goal) > .004) {
+        target.hoverAmount += (goal - target.hoverAmount) * Math.min(1, dt * 10)
+        target.object.position.y = target.baseY + target.hoverLift * target.hoverAmount
+      }
+    }
+
+    if (resident) {
+      resident.update(dt)
+      renderer.shadowMap.needsUpdate = true
+    }
     if (!cameraFrame) paint()
   }
-  function syncResident() {
-    cancelAnimationFrame(residentFrame)
-    if (resident && !lost && !document.hidden && !reducedMotion.matches &&
+  function syncAnimation() {
+    cancelAnimationFrame(animFrame)
+    if (!lost && !themeTransitioning && !document.hidden && !reducedMotion.matches &&
         !document.querySelector('#site-panel[open]')) {
       previousTime = performance.now()
-      residentFrame = requestAnimationFrame(animateResident)
+      animFrame = requestAnimationFrame(animateScene)
     }
   }
-  document.addEventListener('visibilitychange', syncResident)
-  document.addEventListener('site-panel-open', syncResident)
-  document.addEventListener('site-panel-close', syncResident)
-  reducedMotion.addEventListener('change', syncResident)
-  canvas.addEventListener('webglcontextlost', syncResident)
-  canvas.addEventListener('webglcontextrestored', syncResident)
+  document.addEventListener('tideline-theme-transition-start', () => {
+    themeTransitioning = true
+    syncAnimation()
+  })
+  document.addEventListener('tideline-theme-transition-end', () => {
+    themeTransitioning = false
+    syncAnimation()
+  })
+  document.addEventListener('visibilitychange', syncAnimation)
+  document.addEventListener('site-panel-open', syncAnimation)
+  document.addEventListener('site-panel-close', syncAnimation)
+  reducedMotion.addEventListener('change', syncAnimation)
+  canvas.addEventListener('webglcontextlost', syncAnimation)
+  canvas.addEventListener('webglcontextrestored', syncAnimation)
+  syncAnimation()
   loadResident(scene, sites).then(controller => {
     resident = controller
     renderer.shadowMap.needsUpdate = true
     paint()
-    syncResident()
+    syncAnimation()
   }).catch(error => console.error('小屋角色模型加载失败：', error))
 }
