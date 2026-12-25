@@ -1,19 +1,20 @@
 ---
-import { getCollection, render } from 'astro:content'
+import { render } from 'astro:content'
 import AboutContent from './AboutContent.astro'
-import MarkdownReader from './MarkdownReader.astro'
+import ArticleDetail from './ArticleDetail.astro'
 import ProjectsContent from './ProjectsContent.astro'
 import ProjectDetails from './ProjectDetails.astro'
 import WritingList from './WritingList.astro'
 import { getProjects } from '../projects'
+import { getWritingArticles } from '../writing'
 import { sections } from '../site-sections'
 
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
-const articles = (await getCollection('writing')).sort((a, b) => b.data.date.localeCompare(a.data.date))
+const articles = await getWritingArticles()
 const projects = await getProjects()
-const readers = await Promise.all(articles.map(async (entry, index) => {
-  const { Content, headings } = await render(entry)
-  return { entry, index, Content, headings }
+const readers = await Promise.all(articles.map(async (article, index) => {
+  const { Content, headings } = await render(article.entry)
+  return { article, index, Content, headings }
 }))
 ---
 <div class="panel-backdrop" data-panel-close aria-hidden="true" hidden></div>
@@ -36,7 +37,7 @@ const readers = await Promise.all(articles.map(async (entry, index) => {
         {id !== 'about' && <h1 id={'panel-title-' + id} tabindex="-1">{label}</h1>}
         {id === 'projects' && <ProjectsContent inPanel />}
         {id === 'writing' && <WritingList articles={articles} inPanel />}
-        {id === 'experience' && <p class="dek">经历待补充。</p>}
+        {id === 'experience' && <p class="dek">经历正在整理中，敬请期待。</p>}
         {id === 'about' && <AboutContent inPanel />}
       </section>
     ))}
@@ -45,14 +46,11 @@ const readers = await Promise.all(articles.map(async (entry, index) => {
         <ProjectDetails {project} inPanel />
       </article>
     ))}
-    {readers.map(({ entry, index, Content, headings }) => (
-      <article data-panel-view={'writing/' + entry.id} data-panel-section="writing" hidden>
-        <time datetime={entry.data.date}>{entry.data.date}</time>
-        <h1 id={'panel-article-title-' + index} tabindex="-1">{entry.data.title}</h1>
-        <p class="dek">{entry.data.description}</p>
-        <MarkdownReader {headings} articleUrl={root + 'writing/' + entry.id + '/'}>
+    {readers.map(({ article, index, Content, headings }) => (
+      <article data-panel-view={'writing/' + article.id} data-panel-section="writing" hidden>
+        <ArticleDetail {article} {headings} inPanel headingId={'panel-article-title-' + index}>
           <Content />
-        </MarkdownReader>
+        </ArticleDetail>
       </article>
     ))}
   </div>

@@ -1,9 +1,9 @@
 ---
-import { getCollection } from 'astro:content'
 import Site from '../../layouts/Site.astro'
 import WritingList from '../../components/WritingList.astro'
+import { getWritingArticles } from '../../writing'
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
-const articles = (await getCollection('writing')).sort((a, b) => b.data.date.localeCompare(a.data.date))
+const articles = await getWritingArticles()
 ---
 <Site title="文章">
   <main class="paper">

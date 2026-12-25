@@ -7,6 +7,9 @@ const writing = defineCollection({
     title: z.string(),
     description: z.string(),
     date: z.string().date(),
+    updated: z.string().date().optional(),
+    category: z.enum(['backend', 'frontend', 'ai', 'notes']).default('notes'),
+    tags: z.array(z.string()).default([]),
   }),
 })
 

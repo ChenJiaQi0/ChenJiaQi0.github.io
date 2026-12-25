@@ -5,6 +5,179 @@
 .markdown-content img {
   max-width: 100%;
   height: auto;
+  border-radius: var(--radius-sm);
+  cursor: zoom-in;
+  transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) ease;
+}
+
+.markdown-content img:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.markdown-content blockquote {
+  margin: 1.4em 0;
+  padding: 10px 16px;
+  border-inline-start: 3px solid var(--teal);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface);
+  color: var(--quiet);
+}
+
+.markdown-content blockquote p:first-child { margin-top: 0; }
+.markdown-content blockquote p:last-child { margin-bottom: 0; }
+
+.markdown-content :not(pre) > code {
+  padding: .15em .42em;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: .88em;
+}
+
+.markdown-content table {
+  width: 100%;
+  margin: 1.4em 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  overflow-x: auto;
+  display: block;
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.markdown-content th {
+  background: var(--surface);
+  font-weight: 700;
+}
+
+/* Code block wrapper & copy button */
+.code-block {
+  margin: 1.4em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #1a242b;
+}
+
+.code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #131c22;
+  border-bottom: 1px solid #ffffff14;
+  color: #9bb3bf;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+
+.code-block-lang {
+  min-height: 1em;
+}
+
+.code-copy-btn {
+  padding: 3px 10px;
+  border: 1px solid #ffffff24;
+  border-radius: var(--radius-pill);
+  background: #ffffff0f;
+  color: #dce8ed;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.code-copy-btn:hover {
+  background: #ffffff20;
+  border-color: #8ec9d180;
+}
+
+.code-copy-btn.is-copied {
+  border-color: #8ec9d1;
+  color: #8ec9d1;
+}
+
+.code-block pre {
+  margin: 0 !important;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: 0 !important;
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+/* Image lightbox */
+.image-lightbox {
+  max-width: min(94vw, 1280px);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f9f5ec;
+  overflow: visible;
+}
+
+.image-lightbox::backdrop {
+  background: #08121cd9;
+  backdrop-filter: blur(6px);
+}
+
+.image-lightbox-figure {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+.image-lightbox-img {
+  max-width: min(92vw, 1200px);
+  max-height: 82dvh;
+  width: auto;
+  height: auto;
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 60px #00000080;
+  cursor: zoom-out;
+}
+
+.image-lightbox-caption {
+  max-width: min(88vw, 720px);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: #101c30cc;
+  color: #dce8ed;
+  font-size: 13px;
+  text-align: center;
+}
+
+.image-lightbox-close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #ffffff38;
+  border-radius: 50%;
+  background: #101c30cc;
+  color: #f9f5ec;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.image-lightbox-close:hover {
+  background: #243c40;
 }
 
 .markdown-content :is(h1, h2, h3, h4, h5, h6)[id] {

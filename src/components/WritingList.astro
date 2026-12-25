@@ -1,23 +1,96 @@
 ---
-import { type CollectionEntry } from 'astro:content'
+import '../styles/writing.css'
+import { WRITING_CATEGORIES, type WritingSummary } from '../writing'
 
 interface Props {
-  articles: CollectionEntry<'writing'>[]
+  articles: WritingSummary[]
   inPanel?: boolean
 }
 
 const { articles, inPanel = false } = Astro.props
 const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+
+const counts = new Map<string, number>()
+for (const article of articles) {
+  counts.set(article.category, (counts.get(article.category) ?? 0) + 1)
+}
 ---
-<ul class="article-list">
-  {articles.map(({ id, data }) => (
-    <li>
-      <a href={root + 'writing/' + id + '/'} data-panel-open={inPanel ? 'writing/' + id : undefined}>
-        <time datetime={data.date}>{data.date}</time>
-        <strong>{data.title}</strong>
-        <span>{data.description}</span>
-        <span class="row-arrow" aria-hidden="true">↗</span>
-      </a>
-    </li>
-  ))}
-</ul>
+<div class="writing-browser" data-writing-browser>
+  <div class="writing-filters" role="group" aria-label="按方向筛选文章">
+    <button
+      type="button"
+      class="writing-filter-btn"
+      data-category-filter="all"
+      data-category-summary="全部技术沉淀与开发随笔"
+      aria-pressed="true"
+    >
+      <span>全部</span>
+      <span class="writing-filter-count">{articles.length}</span>
+    </button>
+    {WRITING_CATEGORIES.map(category => (
+      <button
+        type="button"
+        class="writing-filter-btn"
+        data-category-filter={category.id}
+        data-category-summary={category.summary}
+        aria-pressed="false"
+      >
+        <span>{category.label}</span>
+        <span class="writing-filter-count">{counts.get(category.id) ?? 0}</span>
+      </button>
+    ))}
+  </div>
+  <p class="writing-filter-summary" data-category-summary-output>全部技术沉淀与开发随笔</p>
+
+  <ul class="article-list">
+    {articles.map(({ id, title, description, date, category, categoryLabel, readingMinutes }) => (
+      <li data-article-category={category}>
+        <a href={root + 'writing/' + id + '/'} data-panel-open={inPanel ? 'writing/' + id : undefined}>
+          <div class="article-row-meta">
+            <span class="article-category-badge">{categoryLabel}</span>
+            <time datetime={date}>{date}</time>
+            <span aria-hidden="true">·</span>
+            <span>约 {readingMinutes} 分钟</span>
+          </div>
+          <strong>{title}</strong>
+          <span>{description}</span>
+          <span class="row-arrow" aria-hidden="true">↗</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <p class="writing-empty" data-writing-empty hidden>该方向的文章正在整理中，敬请期待。</p>
+</div>
+
+<script>
+  for (const browser of document.querySelectorAll<HTMLElement>('[data-writing-browser]')) {
+    if (browser.dataset.filterBound === 'true') continue
+    browser.dataset.filterBound = 'true'
+
+    const buttons = Array.from(browser.querySelectorAll<HTMLButtonElement>('[data-category-filter]'))
+    const items = Array.from(browser.querySelectorAll<HTMLLIElement>('[data-article-category]'))
+    const summaryEl = browser.querySelector<HTMLElement>('[data-category-summary-output]')
+    const emptyEl = browser.querySelector<HTMLElement>('[data-writing-empty]')
+
+    function applyFilter(category: string) {
+      let visibleCount = 0
+      for (const item of items) {
+        const matched = category === 'all' || item.dataset.articleCategory === category
+        item.hidden = !matched
+        if (matched) visibleCount++
+      }
+      for (const btn of buttons) {
+        const active = btn.dataset.categoryFilter === category
+        btn.setAttribute('aria-pressed', String(active))
+        if (active && summaryEl) {
+          summaryEl.textContent = btn.dataset.categorySummary ?? ''
+        }
+      }
+      if (emptyEl) emptyEl.hidden = visibleCount > 0
+    }
+
+    for (const btn of buttons) {
+      btn.addEventListener('click', () => applyFilter(btn.dataset.categoryFilter ?? 'all'))
+    }
+  }
+</script>

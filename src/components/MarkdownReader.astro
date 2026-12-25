@@ -110,4 +110,148 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     new ResizeObserver(scheduleUpdate).observe(reader)
     scheduleUpdate()
   }
+
+  // Code block copy buttons
+  async function copyText(text: string): Promise<boolean> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text)
+        return true
+      } catch {
+        // Fallback below
+      }
+    }
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    let copied = false
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    }
+    textarea.remove()
+    return copied
+  }
+
+  for (const pre of document.querySelectorAll<HTMLPreElement>('[data-markdown-reader] .markdown-content pre')) {
+    if (pre.dataset.codeEnhanced === 'true') continue
+    pre.dataset.codeEnhanced = 'true'
+
+    const wrapper = document.createElement('div')
+    wrapper.className = 'code-block'
+    pre.parentNode?.insertBefore(wrapper, pre)
+
+    const rawLang = pre.dataset.language || pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] || ''
+    const langLabel = rawLang && rawLang !== 'plaintext' ? rawLang.toUpperCase() : ''
+
+    const toolbar = document.createElement('div')
+    toolbar.className = 'code-block-bar'
+
+    const langEl = document.createElement('span')
+    langEl.className = 'code-block-lang'
+    langEl.textContent = langLabel
+    toolbar.appendChild(langEl)
+
+    const copyBtn = document.createElement('button')
+    copyBtn.type = 'button'
+    copyBtn.className = 'code-copy-btn'
+    copyBtn.textContent = '复制'
+    copyBtn.setAttribute('aria-label', '复制代码')
+
+    let resetTimer = 0
+    copyBtn.addEventListener('click', async () => {
+      const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
+      const ok = await copyText(code)
+      window.clearTimeout(resetTimer)
+      copyBtn.textContent = ok ? '已复制' : '复制失败'
+      copyBtn.classList.toggle('is-copied', ok)
+      resetTimer = window.setTimeout(() => {
+        copyBtn.textContent = '复制'
+        copyBtn.classList.remove('is-copied')
+      }, 1800)
+    })
+
+    toolbar.appendChild(copyBtn)
+    wrapper.appendChild(toolbar)
+    wrapper.appendChild(pre)
+  }
+
+  // Image lightbox zoom
+  function getLightbox(): HTMLDialogElement {
+    let dialog = document.querySelector<HTMLDialogElement>('#markdown-image-lightbox')
+    if (dialog) return dialog
+
+    dialog = document.createElement('dialog')
+    dialog.id = 'markdown-image-lightbox'
+    dialog.className = 'image-lightbox'
+    dialog.setAttribute('aria-label', '图片放大预览')
+    dialog.innerHTML = `
+      <button type="button" class="image-lightbox-close" aria-label="关闭预览">×</button>
+      <figure class="image-lightbox-figure">
+        <img class="image-lightbox-img" alt="" />
+        <figcaption class="image-lightbox-caption" hidden></figcaption>
+      </figure>
+    `
+    document.body.appendChild(dialog)
+
+    const closeBtn = dialog.querySelector<HTMLButtonElement>('.image-lightbox-close')!
+    const imgEl = dialog.querySelector<HTMLImageElement>('.image-lightbox-img')!
+
+    const closeLightbox = () => {
+      if (dialog?.open) dialog.close()
+    }
+
+    closeBtn.addEventListener('click', closeLightbox)
+    imgEl.addEventListener('click', closeLightbox)
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) closeLightbox()
+    })
+    // Prevent Escape from also closing the underlying site panel when lightbox is open.
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && dialog?.open) {
+        event.preventDefault()
+        event.stopPropagation()
+        closeLightbox()
+      }
+    }, true)
+
+    return dialog
+  }
+
+  for (const img of document.querySelectorAll<HTMLImageElement>('[data-markdown-reader] .markdown-content img')) {
+    if (img.dataset.zoomBound === 'true') continue
+    img.dataset.zoomBound = 'true'
+    img.tabIndex = 0
+    img.setAttribute('role', 'button')
+    if (!img.title) img.title = '点击放大图片'
+
+    const openZoom = () => {
+      const dialog = getLightbox()
+      const targetImg = dialog.querySelector<HTMLImageElement>('.image-lightbox-img')!
+      const caption = dialog.querySelector<HTMLElement>('.image-lightbox-caption')!
+      targetImg.src = img.currentSrc || img.src
+      targetImg.alt = img.alt || ''
+      if (img.alt) {
+        caption.textContent = img.alt
+        caption.hidden = false
+      } else {
+        caption.textContent = ''
+        caption.hidden = true
+      }
+      if (!dialog.open) dialog.showModal()
+    }
+
+    img.addEventListener('click', openZoom)
+    img.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        openZoom()
+      }
+    })
+  }
 </script>
