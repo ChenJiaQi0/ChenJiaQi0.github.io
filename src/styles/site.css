@@ -362,6 +362,163 @@ button { font: inherit; }
 #room-reset, .room-reset, .light-icon { font-size: 19px; line-height: 1; }
 .light-label { font-size: 12px; font-weight: 700; }
 
+/* Hero intro — 左上角品牌区轻量融合 */
+.hero-intro {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--header-height) + 12px);
+  left: clamp(20px, 5vw, 84px);
+  max-width: 276px;
+  padding: 2px 0 4px 16px;
+  color: var(--ink);
+  pointer-events: none;
+  transition: opacity .22s ease;
+}
+
+.hero-intro::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #226d68 0%, #226d6866 65%, transparent 100%);
+}
+
+.room.is-night .hero-intro::before {
+  background: linear-gradient(180deg, #7fd4c4 0%, #7fd4c45e 65%, transparent 100%);
+}
+
+.room:has(canvas.is-dragging) .hero-intro {
+  opacity: .42;
+}
+
+.hero-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.hero-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  color: #13343d;
+}
+
+.room.is-night .hero-name { color: #eef6f7; }
+
+.hero-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #226d6838;
+  background: #226d6814;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1.2;
+  color: #1d5d58;
+}
+
+.room.is-night .hero-role {
+  border-color: #7fd4c445;
+  background: #7fd4c41c;
+  color: #a7e4d8;
+}
+
+.hero-tagline {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #365960;
+}
+
+.room.is-night .hero-tagline { color: #a8c4cc; }
+
+.hero-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  pointer-events: auto;
+}
+
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: #1e5a56;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color .18s ease, opacity .18s ease;
+}
+
+.hero-link span {
+  display: inline-block;
+  font-size: 11px;
+  transition: transform .18s ease;
+}
+
+.hero-link:hover {
+  color: #0e3532;
+}
+
+.hero-link:hover span {
+  transform: translate(2px, -2px);
+}
+
+.room.is-night .hero-link {
+  color: #9be0d3;
+}
+
+.room.is-night .hero-link:hover {
+  color: #dcf7f0;
+}
+
+.hero-link:focus-visible {
+  outline-width: 2px;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (max-width: 700px) {
+  .hero-intro {
+    top: calc(var(--header-height) + 4px);
+    left: 20px;
+    max-width: min(260px, calc(100vw - 40px));
+    padding: 2px 0 2px 12px;
+  }
+  .hero-heading { gap: 8px; margin-bottom: 6px; }
+  .hero-name { font-size: 22px; }
+  .hero-role { font-size: 10.5px; padding: 2px 8px; }
+  .hero-tagline { font-size: 12px; line-height: 1.55; margin-bottom: 8px; }
+  .hero-links { gap: 4px 12px; }
+  .hero-link { font-size: 12px; }
+}
+
+@media (max-width: 450px) {
+  .hero-intro {
+    left: 14px;
+    max-width: min(240px, calc(100vw - 28px));
+  }
+  .hero-name { font-size: 20px; }
+}
+
+body:has(.site-panel[open]) .hero-intro { visibility: hidden; }
+
 .room-links {
   position: absolute;
   inset: 0;

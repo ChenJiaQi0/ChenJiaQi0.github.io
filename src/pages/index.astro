@@ -8,6 +8,18 @@ const root = import.meta.env.BASE_URL.replace(/\/?$/, '/')
   <main class="room-page">
     <section class="room" aria-label="海边冲浪小屋">
       <div class="room-visual" aria-hidden="true"></div>
+      <aside class="hero-intro" aria-label="个人简介">
+        <div class="hero-heading">
+          <h1 class="hero-name">陈嘉淇</h1>
+          <span class="hero-role">全栈工程师</span>
+        </div>
+        <p class="hero-tagline">把想法写成代码，把日常存成文字。<br />欢迎来到我的海边小屋。</p>
+        <div class="hero-links">
+          <button type="button" class="hero-link" data-panel-open="projects" aria-controls="site-panel" aria-haspopup="dialog" aria-expanded="false">探索项目 <span aria-hidden="true">↗</span></button>
+          <button type="button" class="hero-link" data-panel-open="about" aria-controls="site-panel" aria-haspopup="dialog" aria-expanded="false">关于我 <span aria-hidden="true">↗</span></button>
+          <a class="hero-link" href="https://github.com/ChenJiaQi0" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
       <div class="room-toolbar">
         <button id="room-reset" class="room-reset" type="button" aria-label="重置视角" title="重置视角">↺</button>
       </div>
