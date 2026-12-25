@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "astro": "^5.16.0",
+    "mermaid": "^13.0.0",
     "three": "^0.182.0"
   },
   "devDependencies": {

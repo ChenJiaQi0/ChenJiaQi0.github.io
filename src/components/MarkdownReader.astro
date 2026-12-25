@@ -111,7 +111,16 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     scheduleUpdate()
   }
 
-  // Code block copy buttons
+  // Code block copy buttons & Mermaid diagram blocks
+  interface MermaidBlock {
+    container: HTMLElement
+    svgHost: HTMLElement
+    fallback: HTMLPreElement
+    source: string
+  }
+
+  const mermaidBlocks: MermaidBlock[] = []
+
   async function copyText(text: string): Promise<boolean> {
     if (navigator.clipboard?.writeText) {
       try {
@@ -142,11 +151,32 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     if (pre.dataset.codeEnhanced === 'true') continue
     pre.dataset.codeEnhanced = 'true'
 
+    const rawLang = pre.dataset.language || pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] || ''
+    if (rawLang.toLowerCase() === 'mermaid') {
+      const source = (pre.querySelector('code')?.textContent ?? pre.textContent ?? '').trim()
+      if (!source) continue
+
+      const container = document.createElement('figure')
+      container.className = 'mermaid-diagram'
+      container.dataset.mermaidDiagram = 'true'
+      pre.parentNode?.insertBefore(container, pre)
+
+      const svgHost = document.createElement('div')
+      svgHost.className = 'mermaid-svg'
+      svgHost.hidden = true
+
+      pre.classList.add('mermaid-fallback')
+      container.appendChild(svgHost)
+      container.appendChild(pre)
+
+      mermaidBlocks.push({ container, svgHost, fallback: pre, source })
+      continue
+    }
+
     const wrapper = document.createElement('div')
     wrapper.className = 'code-block'
     pre.parentNode?.insertBefore(wrapper, pre)
 
-    const rawLang = pre.dataset.language || pre.querySelector('code')?.className.match(/language-([\w-]+)/)?.[1] || ''
     const langLabel = rawLang && rawLang !== 'plaintext' ? rawLang.toUpperCase() : ''
 
     const toolbar = document.createElement('div')
@@ -181,7 +211,7 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     wrapper.appendChild(pre)
   }
 
-  // Image lightbox zoom
+  // Image & Mermaid lightbox zoom
   function getLightbox(): HTMLDialogElement {
     let dialog = document.querySelector<HTMLDialogElement>('#markdown-image-lightbox')
     if (dialog) return dialog
@@ -194,6 +224,7 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
       <button type="button" class="image-lightbox-close" aria-label="关闭预览">×</button>
       <figure class="image-lightbox-figure">
         <img class="image-lightbox-img" alt="" />
+        <div class="image-lightbox-svg" hidden></div>
         <figcaption class="image-lightbox-caption" hidden></figcaption>
       </figure>
     `
@@ -201,6 +232,7 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
 
     const closeBtn = dialog.querySelector<HTMLButtonElement>('.image-lightbox-close')!
     const imgEl = dialog.querySelector<HTMLImageElement>('.image-lightbox-img')!
+    const svgEl = dialog.querySelector<HTMLElement>('.image-lightbox-svg')!
 
     const closeLightbox = () => {
       if (dialog?.open) dialog.close()
@@ -208,6 +240,7 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
 
     closeBtn.addEventListener('click', closeLightbox)
     imgEl.addEventListener('click', closeLightbox)
+    svgEl.addEventListener('click', closeLightbox)
     dialog.addEventListener('click', event => {
       if (event.target === dialog) closeLightbox()
     })
@@ -223,6 +256,36 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     return dialog
   }
 
+  function openSvgLightbox(svg: SVGSVGElement) {
+    const dialog = getLightbox()
+    const targetImg = dialog.querySelector<HTMLImageElement>('.image-lightbox-img')!
+    const svgHost = dialog.querySelector<HTMLElement>('.image-lightbox-svg')!
+    const caption = dialog.querySelector<HTMLElement>('.image-lightbox-caption')!
+
+    targetImg.hidden = true
+    targetImg.removeAttribute('src')
+    caption.textContent = ''
+    caption.hidden = true
+
+    const clone = svg.cloneNode(true) as SVGSVGElement
+    const vb = svg.viewBox?.baseVal
+    const rect = svg.getBoundingClientRect()
+    const naturalWidth = vb && vb.width > 0 ? vb.width : rect.width
+    const naturalHeight = vb && vb.height > 0 ? vb.height : rect.height
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      const maxW = Math.min(window.innerWidth * 0.9, 1152)
+      const maxH = window.innerHeight * 0.78
+      const scale = Math.min(maxW / naturalWidth, maxH / naturalHeight, 2)
+      clone.style.width = `${Math.round(naturalWidth * scale)}px`
+      clone.style.height = 'auto'
+      clone.style.maxWidth = '100%'
+    }
+
+    svgHost.replaceChildren(clone)
+    svgHost.hidden = false
+    if (!dialog.open) dialog.showModal()
+  }
+
   for (const img of document.querySelectorAll<HTMLImageElement>('[data-markdown-reader] .markdown-content img')) {
     if (img.dataset.zoomBound === 'true') continue
     img.dataset.zoomBound = 'true'
@@ -233,7 +296,11 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
     const openZoom = () => {
       const dialog = getLightbox()
       const targetImg = dialog.querySelector<HTMLImageElement>('.image-lightbox-img')!
+      const svgHost = dialog.querySelector<HTMLElement>('.image-lightbox-svg')!
       const caption = dialog.querySelector<HTMLElement>('.image-lightbox-caption')!
+      svgHost.hidden = true
+      svgHost.replaceChildren()
+      targetImg.hidden = false
       targetImg.src = img.currentSrc || img.src
       targetImg.alt = img.alt || ''
       if (img.alt) {
@@ -253,5 +320,155 @@ const firstDepth = Math.min(...headings.map(({ depth }) => depth))
         openZoom()
       }
     })
+  }
+
+  // Lazy client-side Mermaid rendering synced with light/dark theme and panel visibility
+  if (mermaidBlocks.length > 0) {
+    let mermaidPromise: Promise<(typeof import('mermaid'))['default']> | undefined
+    let activeTheme = ''
+    let renderSeq = 0
+    let renderQueue = Promise.resolve()
+
+    const isBlockVisible = (el: HTMLElement): boolean => {
+      if (el.closest('[hidden]')) return false
+      const dialog = el.closest('dialog')
+      return !dialog || dialog.open
+    }
+
+    const getCurrentTheme = (): 'dark' | 'light' =>
+      document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+
+    const getThemeVariables = (theme: 'dark' | 'light') => theme === 'dark'
+      ? {
+          darkMode: true,
+          background: 'transparent',
+          primaryColor: '#203d52',
+          primaryTextColor: '#dce8ed',
+          primaryBorderColor: '#8ec9d1',
+          secondaryColor: '#274054',
+          secondaryTextColor: '#dce8ed',
+          secondaryBorderColor: '#5b8a99',
+          tertiaryColor: '#16283b',
+          tertiaryTextColor: '#dce8ed',
+          tertiaryBorderColor: '#3c586b',
+          lineColor: '#8ec9d1',
+          textColor: '#dce8ed',
+          mainBkg: '#203d52',
+          nodeBorder: '#8ec9d1',
+          clusterBkg: '#152638',
+          clusterBorder: '#3c586b',
+          edgeLabelBackground: '#1b2f42',
+          actorBkg: '#203d52',
+          actorBorder: '#8ec9d1',
+          actorTextColor: '#dce8ed',
+          actorLineColor: '#6d9aa8',
+          signalColor: '#8ec9d1',
+          signalTextColor: '#dce8ed',
+          noteBkgColor: '#274054',
+          noteTextColor: '#f4e5cc',
+          noteBorderColor: '#eec389',
+          labelBoxBkgColor: '#1b2f42',
+          labelTextColor: '#dce8ed',
+        }
+      : {
+          darkMode: false,
+          background: 'transparent',
+          primaryColor: '#edf5f5',
+          primaryTextColor: '#243c40',
+          primaryBorderColor: '#3a7680',
+          secondaryColor: '#f4e5cc',
+          secondaryTextColor: '#243c40',
+          secondaryBorderColor: '#b88b66',
+          tertiaryColor: '#f9f5ec',
+          tertiaryTextColor: '#243c40',
+          tertiaryBorderColor: '#9ec0c4',
+          lineColor: '#3a7680',
+          textColor: '#243c40',
+          mainBkg: '#edf5f5',
+          nodeBorder: '#3a7680',
+          clusterBkg: '#f9f5ec',
+          clusterBorder: '#9ec0c4',
+          edgeLabelBackground: '#fdfaf3',
+          actorBkg: '#edf5f5',
+          actorBorder: '#3a7680',
+          actorTextColor: '#243c40',
+          actorLineColor: '#629da7',
+          signalColor: '#3a7680',
+          signalTextColor: '#243c40',
+          noteBkgColor: '#f4e5cc',
+          noteTextColor: '#243c40',
+          noteBorderColor: '#b88b66',
+          labelBoxBkgColor: '#fdfaf3',
+          labelTextColor: '#243c40',
+        }
+
+    const bindDiagramZoom = (block: MermaidBlock) => {
+      if (block.container.dataset.zoomBound === 'true') return
+      block.container.dataset.zoomBound = 'true'
+      block.container.tabIndex = 0
+      block.container.setAttribute('role', 'button')
+      block.container.title = '点击放大图表'
+
+      const openZoom = () => {
+        const svg = block.svgHost.querySelector<SVGSVGElement>('svg')
+        if (svg) openSvgLightbox(svg)
+      }
+
+      block.container.addEventListener('click', openZoom)
+      block.container.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          openZoom()
+        }
+      })
+    }
+
+    const renderVisibleDiagrams = async () => {
+      const theme = getCurrentTheme()
+      const targets = mermaidBlocks.filter(
+        block => isBlockVisible(block.container) && block.container.dataset.renderedTheme !== theme,
+      )
+      if (!targets.length) return
+
+      const mermaid = await (mermaidPromise ??= import('mermaid').then(mod => mod.default))
+      if (activeTheme !== theme) {
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          suppressErrorRendering: true,
+          theme: 'base',
+          themeVariables: getThemeVariables(theme),
+          fontFamily: '"DM Sans", system-ui, "Microsoft YaHei", sans-serif',
+        })
+        activeTheme = theme
+      }
+
+      for (const block of targets) {
+        if (!isBlockVisible(block.container)) continue
+        try {
+          const { svg, bindFunctions } = await mermaid.render(`mermaid-svg-${++renderSeq}`, block.source)
+          block.svgHost.innerHTML = svg
+          bindFunctions?.(block.svgHost)
+          block.svgHost.hidden = false
+          block.fallback.hidden = true
+          block.container.dataset.renderedTheme = theme
+          block.container.classList.add('is-rendered')
+          bindDiagramZoom(block)
+        } catch (error) {
+          console.error('[mermaid] failed to render diagram:', error)
+          block.svgHost.hidden = true
+          block.fallback.hidden = false
+          block.container.classList.remove('is-rendered')
+        }
+      }
+    }
+
+    const enqueueRender = () => {
+      renderQueue = renderQueue.then(renderVisibleDiagrams, renderVisibleDiagrams)
+    }
+
+    document.addEventListener('site-panel-open', enqueueRender)
+    document.addEventListener('tideline-theme-change', enqueueRender)
+    enqueueRender()
   }
 </script>
